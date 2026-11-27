@@ -58,8 +58,15 @@
   .delete-entry{margin-right:0}
 }
 
+.schedule-board,
+.schedule-cell,
+.schedule-block{
+  -webkit-user-drag:none;
+}
+
 .schedule-board.is-gesture-active,
 .schedule-board.is-gesture-active .schedule-cell,
-.schedule-board.is-gesture-active .schedule-block{
+.schedule-board.is-gesture-active .schedule-block,
+.schedule-board.is-gesture-active .schedule-hour{
   touch-action:none;
 }

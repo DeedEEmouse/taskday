@@ -126,6 +126,21 @@ export default function Planner({
     }
   }, [])
 
+  // Prevent browser scroll once long-press gesture is active on touch devices
+  useEffect(() => {
+    const el = board.current
+    if (!el) return
+    const handleTouchMove = (e: TouchEvent) => {
+      if (gesture.current?.activated && e.cancelable) {
+        e.preventDefault()
+      }
+    }
+    el.addEventListener('touchmove', handleTouchMove, { passive: false })
+    return () => {
+      el.removeEventListener('touchmove', handleTouchMove)
+    }
+  }, [])
+
   // Handle quick-plan trigger from Today's To-Do list
   useEffect(() => {
     if (!quickPlanTask) return
@@ -149,10 +164,28 @@ export default function Planner({
     setSelection(null)
   }
 
+  function hourFromClientY(clientY: number): number | null {
+    const rect = board.current?.getBoundingClientRect()
+    if (!rect) return null
+    const headerHeight = 44
+    const rowHeight = (rect.height - headerHeight) / hours.length
+    if (rowHeight <= 0) return null
+    const offsetY = clientY - rect.top - headerHeight
+    const rawIndex = Math.floor(offsetY / rowHeight)
+    const clampedIndex = Math.max(0, Math.min(hours.length - 1, rawIndex))
+    return hours[clampedIndex]
+  }
+
   function cellAt(x: number, y: number): { lane: Lane; hour: number } | null {
     const element = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-lane][data-hour]')
-    if (!element || !board.current?.contains(element)) return null
-    return { lane: element.dataset.lane as Lane, hour: Number(element.dataset.hour) }
+    if (element && board.current?.contains(element)) {
+      return { lane: element.dataset.lane as Lane, hour: Number(element.dataset.hour) }
+    }
+    const rect = board.current?.getBoundingClientRect()
+    const hour = hourFromClientY(y)
+    if (!rect || hour === null) return null
+    const lane: Lane = x < rect.left + rect.width / 2 ? 'planned' : 'actual'
+    return { lane, hour }
   }
 
   function pointerDown(event: PointerEvent<HTMLElement>) {
@@ -251,15 +284,22 @@ export default function Planner({
       return
     }
 
-    const cell = cellAt(event.clientX, event.clientY)
-    if (g.kind === 'select' && cell?.lane === g.lane) {
-      g.last = cell.hour
-      const start = Math.min(g.anchor, cell.hour)
-      const end = Math.max(g.anchor, cell.hour) + 1
+    if (event.cancelable) {
+      event.preventDefault()
+    }
+
+    const hour = hourFromClientY(event.clientY)
+    if (hour === null) return
+
+    if (g.kind === 'select') {
+      g.last = hour
+      const start = Math.min(g.anchor, hour)
+      const end = Math.max(g.anchor, hour) + 1
       setSelection({ lane: g.lane, start, end })
-    } else if (g.kind === 'move' && cell?.lane === g.entry.lane) {
-      g.target = Math.min(cell.hour, LAST - (g.entry.end_hour - g.entry.start_hour))
-      setSelection({ lane: g.entry.lane, start: g.target, end: g.target + g.entry.end_hour - g.entry.start_hour })
+    } else if (g.kind === 'move') {
+      const span = g.entry.end_hour - g.entry.start_hour
+      g.target = Math.max(FIRST, Math.min(hour, LAST - span))
+      setSelection({ lane: g.entry.lane, start: g.target, end: g.target + span })
     }
   }
 
