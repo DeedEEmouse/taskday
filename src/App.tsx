@@ -4,6 +4,7 @@ import type { User } from '@supabase/supabase-js'
 import { dateKey, formatDate, makeTask, parseDate, scoreForDay, seedDemo, shiftDate, type Completion, type Kind, type Mode, type Store, type Task } from './model'
 import { supabase } from './supabase'
 import Planner, { type ScheduleEntry } from './Planner'
+import { useFloatingModal } from './useFloatingModal'
 
 type View = 'today' | 'manage' | 'history'
 const today = () => dateKey(new Date())
@@ -75,6 +76,8 @@ function TaskForm({ initial, copying, defaultDate, onClose, onSave }: { initial:
   const [task, setTask] = useState<Task>(() => initial ?? makeTask('', 'once', defaultDate, '', 0))
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState('')
+  const modalRef = useRef<HTMLDivElement | null>(null)
+  useFloatingModal(modalRef, true, onClose)
   const set = (values: Partial<Task>) => setTask(t => ({ ...t, ...values }))
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -84,7 +87,7 @@ function TaskForm({ initial, copying, defaultDate, onClose, onSave }: { initial:
     catch (error) { setFormError(error instanceof Error ? error.message : '儲存失敗，請再試一次。') }
     finally { setBusy(false) }
   }
-  return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}><div className="modal" role="dialog" aria-modal="true" aria-label={copying ? '複製任務' : initial ? '編輯任務' : '新增任務'}>
+  return <div className="modal-backdrop floating-modal-backdrop"><div ref={modalRef} className="modal floating-modal" role="dialog" aria-modal="false" aria-label={copying ? '複製任務' : initial ? '編輯任務' : '新增任務'}>
     <div className="modal-head"><div><span className="eyebrow">TASK DETAILS</span><h2>{copying ? '複製到其他日期' : initial ? '編輯任務' : '新增任務'}</h2></div><button className="icon-button" aria-label="關閉" onClick={onClose}><X size={20}/></button></div>
     <form onSubmit={submit}><label className="field">任務名稱<input value={task.title} required maxLength={80} autoFocus onChange={e => set({ title: e.target.value })} placeholder="例如：讀書 30 分鐘" /></label>
     <label className="field">任務類型<select value={task.kind} onChange={e => { const kind = e.target.value as Kind; set({ kind, interval_days: kind === 'interval' ? task.interval_days ?? 1 : null, anchor_date: kind === 'interval' || kind === 'once' ? task.anchor_date ?? defaultDate : null, weekdays: kind === 'weekly' ? task.weekdays.length ? task.weekdays : [parseDate(defaultDate).getDay()] : [], day_of_month: kind === 'monthly' || kind === 'yearly' ? task.day_of_month ?? parseDate(defaultDate).getDate() : null, month_of_year: kind === 'yearly' ? task.month_of_year ?? parseDate(defaultDate).getMonth() + 1 : null }) }}><option value="once">不重複（一次性）</option><option value="daily">每天</option><option value="interval">每隔幾天</option><option value="weekly">每週指定日期</option><option value="monthly">每月指定日期</option><option value="yearly">每年指定日期</option></select></label>
