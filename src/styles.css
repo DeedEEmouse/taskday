@@ -12,3 +12,10 @@
 .once-date-controls{background:#fff;border:1px solid #e8ebef;border-radius:12px;padding:11px 16px;margin-bottom:12px}
 .once-date-controls .date-current strong{font-size:15px}
 @media(max-width:510px){.once-date-controls .date-buttons .today-button{display:inline-grid}}
+
+/* Prevent iOS Safari auto-zoom on input/select/textarea focus and restore clean scale */
+@media(max-width:768px){
+  .field input,.field select,.field textarea,.auth-card input,.allocation-row input{
+    font-size:16px !important;
+  }
+}

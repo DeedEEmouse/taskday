@@ -35,11 +35,30 @@ type Props = {
 
 type Selection = { lane: Lane; start: number; end: number }
 type Gesture =
-  | { kind: 'select'; lane: Lane; anchor: number; last: number }
-  | { kind: 'move'; entry: ScheduleEntry; activated: boolean; target: number; timer: ReturnType<typeof setTimeout> }
+  | {
+      kind: 'select'
+      lane: Lane
+      anchor: number
+      last: number
+      activated: boolean
+      startX: number
+      startY: number
+      timer: ReturnType<typeof setTimeout> | null
+    }
+  | {
+      kind: 'move'
+      entry: ScheduleEntry
+      activated: boolean
+      target: number
+      startX: number
+      startY: number
+      timer: ReturnType<typeof setTimeout>
+    }
 
 const FIRST = 8
 const LAST = 26
+const LONG_PRESS_MS = 350
+const SCROLL_CANCEL_PX = 8
 const hours = Array.from({ length: LAST - FIRST }, (_, i) => FIRST + i)
 const label = (hour: number) => `${String(hour % 24).padStart(2, '0')}:00`
 
@@ -74,6 +93,7 @@ export default function Planner({
   const [editing, setEditing] = useState<ScheduleEntry | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
+  const [gestureActive, setGestureActive] = useState(false)
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const gesture = useRef<Gesture | null>(null)
@@ -86,17 +106,23 @@ export default function Planner({
   const conflicts = (lane: Lane, start: number, end: number, except?: string) =>
     items.some(item => item.lane === lane && item.id !== except && start < item.end_hour && end > item.start_hour)
 
+  function clearGestureTimer(g: Gesture | null) {
+    if (!g) return
+    if (g.timer) clearTimeout(g.timer)
+  }
+
   useEffect(() => {
     setSelection(null)
     setEditing(null)
     setMoving(null)
-    if (gesture.current?.kind === 'move') clearTimeout(gesture.current.timer)
+    setGestureActive(false)
+    clearGestureTimer(gesture.current)
     gesture.current = null
   }, [day])
 
   useEffect(() => {
     return () => {
-      if (gesture.current?.kind === 'move') clearTimeout(gesture.current.timer)
+      clearGestureTimer(gesture.current)
     }
   }, [])
 
@@ -131,7 +157,11 @@ export default function Planner({
 
   function pointerDown(event: PointerEvent<HTMLElement>) {
     if (busy || editing || (event.pointerType === 'mouse' && event.button !== 0)) return
+    const boardEl = event.currentTarget
+    const pointerId = event.pointerId
+    const isTouch = event.pointerType !== 'mouse'
     const card = (event.target as HTMLElement).closest<HTMLElement>('[data-entry]')
+
     if (card) {
       const entry = items.find(item => item.id === card.dataset.entry)
       if (!entry) return
@@ -140,29 +170,94 @@ export default function Planner({
         if (g?.kind === 'move' && g.entry.id === entry.id) {
           g.activated = true
           setMoving(entry.id)
+          setGestureActive(true)
+          if (!boardEl.hasPointerCapture(pointerId)) {
+            try { boardEl.setPointerCapture(pointerId) } catch { /* ignore */ }
+          }
           navigator.vibrate?.(18)
         }
-      }, 320)
-      gesture.current = { kind: 'move', entry, activated: false, target: entry.start_hour, timer }
+      }, LONG_PRESS_MS)
+      gesture.current = {
+        kind: 'move',
+        entry,
+        activated: false,
+        target: entry.start_hour,
+        startX: event.clientX,
+        startY: event.clientY,
+        timer,
+      }
+      if (!isTouch) {
+        boardEl.setPointerCapture(pointerId)
+      }
     } else {
       const cell = cellAt(event.clientX, event.clientY)
       if (!cell || conflicts(cell.lane, cell.hour, cell.hour + 1)) return
-      gesture.current = { kind: 'select', lane: cell.lane, anchor: cell.hour, last: cell.hour }
-      setSelection({ lane: cell.lane, start: cell.hour, end: cell.hour + 1 })
+
+      if (isTouch) {
+        // Touch/mobile: require long press before starting slot selection so normal scrolling works smoothly
+        const timer = setTimeout(() => {
+          const g = gesture.current
+          if (g?.kind === 'select' && !g.activated) {
+            g.activated = true
+            setGestureActive(true)
+            setSelection({ lane: g.lane, start: g.anchor, end: g.anchor + 1 })
+            if (!boardEl.hasPointerCapture(pointerId)) {
+              try { boardEl.setPointerCapture(pointerId) } catch { /* ignore */ }
+            }
+            navigator.vibrate?.(18)
+          }
+        }, LONG_PRESS_MS)
+        gesture.current = {
+          kind: 'select',
+          lane: cell.lane,
+          anchor: cell.hour,
+          last: cell.hour,
+          activated: false,
+          startX: event.clientX,
+          startY: event.clientY,
+          timer,
+        }
+      } else {
+        // Desktop mouse: immediate drag-to-select
+        gesture.current = {
+          kind: 'select',
+          lane: cell.lane,
+          anchor: cell.hour,
+          last: cell.hour,
+          activated: true,
+          startX: event.clientX,
+          startY: event.clientY,
+          timer: null,
+        }
+        setGestureActive(true)
+        setSelection({ lane: cell.lane, start: cell.hour, end: cell.hour + 1 })
+        boardEl.setPointerCapture(pointerId)
+      }
     }
-    event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   function pointerMove(event: PointerEvent<HTMLElement>) {
     const g = gesture.current
     if (!g) return
+
+    // Before long-press activates on touch devices, if finger moves (scrolling), cancel the gesture cleanly
+    if (!g.activated) {
+      const dx = Math.abs(event.clientX - g.startX)
+      const dy = Math.abs(event.clientY - g.startY)
+      if (dx > SCROLL_CANCEL_PX || dy > SCROLL_CANCEL_PX) {
+        clearGestureTimer(g)
+        gesture.current = null
+      }
+      return
+    }
+
     const cell = cellAt(event.clientX, event.clientY)
     if (g.kind === 'select' && cell?.lane === g.lane) {
       g.last = cell.hour
       const start = Math.min(g.anchor, cell.hour)
       const end = Math.max(g.anchor, cell.hour) + 1
       setSelection({ lane: g.lane, start, end })
-    } else if (g.kind === 'move' && g.activated && cell?.lane === g.entry.lane) {
+    } else if (g.kind === 'move' && cell?.lane === g.entry.lane) {
       g.target = Math.min(cell.hour, LAST - (g.entry.end_hour - g.entry.start_hour))
       setSelection({ lane: g.entry.lane, start: g.target, end: g.target + g.entry.end_hour - g.entry.start_hour })
     }
@@ -172,12 +267,14 @@ export default function Planner({
     const g = gesture.current
     gesture.current = null
     setMoving(null)
+    setGestureActive(false)
     if (!g) {
       setSelection(null)
       return
     }
+    clearGestureTimer(g)
+
     if (g.kind === 'move') {
-      clearTimeout(g.timer)
       if (!g.activated) {
         setEditing({ ...g.entry })
         setFormError('')
@@ -188,14 +285,17 @@ export default function Planner({
           void onSave({ ...g.entry, start_hour: start, end_hour: end, start_time: label(start), end_time: label(end) })
         }
       }
-    } else {
+    } else if (g.activated) {
       const start = Math.min(g.anchor, g.last)
       const end = Math.max(g.anchor, g.last) + 1
       if (conflicts(g.lane, start, end)) setFormError('所選時段與現有行程重疊，請選擇空白時段。')
       else openNew(g.lane, start, end)
     }
+
     setSelection(null)
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      try { event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* ignore */ }
+    }
   }
 
   async function submit(event: FormEvent) {
@@ -237,7 +337,7 @@ export default function Planner({
       <div className="section-title planner-section-head">
         <div>
           <h2>一日時間軸 <span className="beta-chip">BETA</span></h2>
-          <p>左邊記預計、右邊記實際；拖選空格建立時段，長按方塊可拖動改時間。</p>
+          <p>左邊記預計、右邊記實際；手機長按空格再滑動可建立時段，長按方塊可拖動改時間。</p>
         </div>
         <button className="secondary add-slot-btn" type="button" onClick={() => openNew('planned', 9, 10)}>
           <Plus size={16} /> 新增時段
@@ -247,15 +347,16 @@ export default function Planner({
       {formError && !editing && <p className="validation" role="alert">{formError}</p>}
 
       <div
-        className="schedule-board"
+        className={`schedule-board ${gestureActive ? 'is-gesture-active' : ''}`}
         ref={board}
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
         onPointerUp={pointerEnd}
         onPointerCancel={() => {
-          if (gesture.current?.kind === 'move') clearTimeout(gesture.current.timer)
+          clearGestureTimer(gesture.current)
           gesture.current = null
           setMoving(null)
+          setGestureActive(false)
           setSelection(null)
         }}
       >

@@ -3,14 +3,14 @@
 .beta-chip{display:inline-flex;align-items:center;vertical-align:middle;margin-left:6px;padding:3px 8px;border-radius:6px;background:#eef3fb;color:#405e87;font-size:11px;font-weight:800;letter-spacing:.06em}
 .add-slot-btn{min-height:38px;padding:8px 14px;font-size:12px}
 .timeline-help{font-size:12px;color:#627189;line-height:1.6;margin:15px 0}
-.schedule-board{--hour-height:54px;position:relative;user-select:none;touch-action:pan-y;display:grid;grid-template-columns:minmax(0,1fr) 67px minmax(0,1fr);grid-template-rows:44px repeat(18,var(--hour-height));border:1px solid #dfe5e8;border-radius:13px;overflow:hidden;background:#fff;box-shadow:0 5px 16px #26344e08}
+.schedule-board{--hour-height:54px;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;display:grid;grid-template-columns:minmax(0,1fr) 67px minmax(0,1fr);grid-template-rows:44px repeat(18,var(--hour-height));border:1px solid #dfe5e8;border-radius:13px;overflow:hidden;background:#fff;box-shadow:0 5px 16px #26344e08}
 .schedule-header{display:flex;align-items:center;justify-content:center;font-weight:800;background:#f5f8ef;color:#3e5b35;border-bottom:1px solid #dfe5e8;font-size:14px}
 .schedule-header:first-child{border-right:1px solid #dfe5e8}
 .schedule-header:last-of-type{border-left:1px solid #dfe5e8;background:#edf3fb;color:#405e87}
 .schedule-clock{background:#f5f7f9;color:#718092;font-size:12px}
 .schedule-row{display:contents}
 .schedule-cell,.schedule-hour{border-bottom:1px solid #e9edef}
-.schedule-cell{background:#fff;cursor:crosshair;touch-action:none}
+.schedule-cell{background:#fff;cursor:crosshair;touch-action:pan-y}
 .schedule-cell:hover{background:#f8fbf3}
 .schedule-row>.schedule-cell:last-child:hover{background:#f5f9fd}
 .schedule-hour{display:flex;align-items:center;justify-content:center;border-left:1px solid #e1e7eb;border-right:1px solid #e1e7eb;color:#475468;font-size:12px;font-weight:800;background:#fafbfc}
@@ -18,7 +18,7 @@
 .schedule-selection.actual,.schedule-block.actual{left:calc((100% + 67px)/2 + 4px)}
 .schedule-selection{background:#c6e39e6b;border:2px dashed #82ab4f;z-index:2}
 .schedule-selection.actual{background:#b6d1ef72;border-color:#6f9bd0}
-.schedule-block{pointer-events:auto;z-index:3;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:5px 10px;overflow:hidden;background:#d9ecc5;color:#2d5538;border:1px solid #aace86;cursor:grab;white-space:normal;touch-action:none}
+.schedule-block{pointer-events:auto;z-index:3;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:5px 10px;overflow:hidden;background:#d9ecc5;color:#2d5538;border:1px solid #aace86;cursor:grab;white-space:normal;touch-action:pan-y}
 .schedule-block.actual{background:#dbe9f9;color:#2e527c;border-color:#a7c5e6}
 .schedule-block.is-done{background:#edf1e8;color:#788570;text-decoration:line-through}
 .schedule-block.is-moving{opacity:.55;cursor:grabbing}
@@ -56,4 +56,10 @@
   .todo-columns{grid-template-columns:1fr}
   .modal-actions{flex-wrap:wrap}
   .delete-entry{margin-right:0}
+}
+
+.schedule-board.is-gesture-active,
+.schedule-board.is-gesture-active .schedule-cell,
+.schedule-board.is-gesture-active .schedule-block{
+  touch-action:none;
 }
