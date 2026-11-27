@@ -126,6 +126,15 @@ export default function Planner({
     }
   }, [])
 
+  useEffect(() => {
+    if (!editing) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setEditing(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [editing])
+
   // Prevent browser scroll once long-press gesture is active on touch devices
   useEffect(() => {
     const el = board.current
@@ -459,13 +468,8 @@ export default function Planner({
       )}
 
       {editing && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget) setEditing(null)
-          }}
-        >
-          <div className="modal" role="dialog" aria-modal="true" aria-label="編輯行程">
+        <div className="modal-backdrop schedule-modal-backdrop">
+          <div className="modal schedule-modal" role="dialog" aria-modal="false" aria-label="編輯行程">
             <div className="modal-head">
               <div>
                 <span className="eyebrow">DAILY SCHEDULE</span>

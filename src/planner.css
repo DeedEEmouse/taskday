@@ -70,3 +70,16 @@
 .schedule-board.is-gesture-active .schedule-hour{
   touch-action:none;
 }
+
+/* Allow scrolling the background page while the schedule modal is open */
+.modal-backdrop.schedule-modal-backdrop{
+  background:transparent;
+  pointer-events:none;
+}
+
+.modal.schedule-modal{
+  pointer-events:auto;
+  border:1px solid #d5dde6;
+  box-shadow:0 20px 60px rgba(15,23,42,.26),0 4px 16px rgba(15,23,42,.12);
+  overscroll-behavior:auto;
+}
