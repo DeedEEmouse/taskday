@@ -380,8 +380,7 @@ export default function Planner({
     <section className="embedded-planner" aria-label="一日時間軸">
       <div className="section-title planner-section-head">
         <div>
-          <h2>一日時間軸 <span className="beta-chip">BETA</span></h2>
-          <p>左邊記預計、右邊記實際；手機長按空格再滑動可建立時段，長按方塊可拖動改時間。</p>
+          <h2>一日時間軸</h2>
         </div>
         <button className="secondary add-slot-btn" type="button" onClick={() => openNew('planned', 9, 10)}>
           <Plus size={16} /> 新增時段
