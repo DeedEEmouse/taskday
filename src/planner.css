@@ -1,5 +1,5 @@
-.embedded-planner{margin-top:44px;padding-top:34px;border-top:1px solid #e3e8ee}
-.planner-section-head{align-items:flex-end}
+.embedded-planner{margin-top:36px;padding-top:28px;border-top:1px solid #e3e8ee}
+.planner-section-head{align-items:center}
 .add-slot-btn{min-height:38px;padding:8px 14px;font-size:12px}
 .timeline-help{font-size:12px;color:#627189;line-height:1.6;margin:15px 0}
 .schedule-board{--hour-height:54px;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;display:grid;grid-template-columns:minmax(0,1fr) 67px minmax(0,1fr);grid-template-rows:44px repeat(18,var(--hour-height));border:1px solid #dfe5e8;border-radius:13px;overflow:hidden;background:#fff;box-shadow:0 5px 16px #26344e08}
